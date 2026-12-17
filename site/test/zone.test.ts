@@ -1,6 +1,6 @@
 // The Zone batch proofs on Moderato, read-only against the public RPC.
 //  - the primary evidence: the batch with a withdrawal (SwornZoneVerifierWithdrawal, attest 0xa630…);
-//  - the three "Verify again" rows, live: Sworn true, Sworn mutated → InvalidProof(), Moderato pre-T13 stub → true;
+//  - the three "Verify again" rows, live: Sworn true, Sworn mutated → InvalidProof(), Moderato's T13 verifier → false;
 //  - the secondary "also verified" line (hardfork_t13_recovery, attest 0xb14b…).
 import { readFileSync } from "node:fs";
 import { getAddress, keccak256 } from "viem";
@@ -14,7 +14,7 @@ import { MODERATO } from "../src/chain/config.ts";
 import {
   BATCH_CONTENTS,
   HARDFORK_BATCH,
-  PRE_T13_SELECTOR,
+  MODERATO_VERIFIER_SELECTOR,
   isNonZero,
   readAttestLine,
   readZoneAttest,
@@ -55,22 +55,22 @@ describe("Zone batch with a withdrawal (Moderato, read-only)", () => {
     expect(BATCH_CONTENTS.integrationTest).toBe("l1_e2e::test_deposit_and_withdrawal");
   }, 120_000);
 
-  it("Verify again, live: Sworn true; Sworn height+1 → InvalidProof(); Moderato pre-T13 stub with a malformed batch → true", async () => {
+  it("Verify again, live: Sworn true; Sworn height+1 → InvalidProof(); Moderato's T13 verifier with a malformed batch → false", async () => {
     const v = await verifyZoneNow(client, MODERATO);
     expect(v.real).toBe(true);
     expect(v.mutatedHeight).toBe(BigInt(wdFixture.args.nextZoneHeight) + 1n);
     expect(v.mutatedError).toBe("InvalidProof");
-    expect(v.preT13.selector).toBe("0x7106a43e");
-    expect(v.preT13.result).toBe("true");
+    expect(v.moderato.selector).toBe("0xebb2ddc9");
+    expect(v.moderato.result).toBe("false");
   }, 120_000);
 
-  it("the code at 0x5A56… is tempo's pre-T13 ZONE_VERIFIER_RUNTIME, which dispatches only the selector the page calls", async () => {
+  it("the code at 0x5A56… is tempo's T13_ZONE_VERIFIER_RUNTIME, which dispatches the selector the page calls", async () => {
     const src = readFileSync(new URL("../../tempo/crates/contracts/src/zones.rs", import.meta.url), "utf8");
-    const m = src.match(/pub const ZONE_VERIFIER_RUNTIME: Bytes = bytes!\(([\s\S]*?)\);/);
+    const m = src.match(/pub const T13_ZONE_VERIFIER_RUNTIME: Bytes = bytes!\(([\s\S]*?)\);/);
     expect(m).not.toBeNull();
     const runtime = "0x" + [...m![1].matchAll(/"([^"]*)"/g)].map((x) => x[1].replace(/^0x/, "")).join("");
-    expect(runtime).toContain(`63${PRE_T13_SELECTOR.slice(2)}`);
-    const code = await getCode(client, { address: MODERATO.preT13Verifier });
+    expect(runtime).toContain(`63${MODERATO_VERIFIER_SELECTOR.slice(2)}`);
+    const code = await getCode(client, { address: MODERATO.moderatoVerifier });
     expect(code?.toLowerCase()).toBe(runtime.toLowerCase());
     expect(keccak256(code!)).toBe(keccak256(runtime as `0x${string}`));
   }, 120_000);

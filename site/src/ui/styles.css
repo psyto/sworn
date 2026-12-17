@@ -62,7 +62,7 @@ p { margin: 0; }
 .toplink { font-size: 14px; color: var(--text); text-decoration: none; }
 .toplink:hover { text-decoration: underline; }
 
-.award { display: inline-block; margin: 0 0 14px; padding: 4px 10px; font-size: 14px; font-weight: 600; border: 1px solid var(--border); background: var(--surface); }
+.award { display: inline-block; width: fit-content; justify-self: start; margin: 0 0 14px; padding: 4px 10px; font-size: 14px; font-weight: 600; border: 1px solid var(--border); background: var(--surface); }
 .badge { display: inline-flex; align-items: center; padding: 2px 8px; font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; border: 1px solid var(--border); background: var(--surface); color: var(--muted); white-space: nowrap; }
 .badge.testnet { color: var(--warn); }
 .badge.liar { background: var(--bad-bg); color: var(--bad); border-color: var(--bad-line); }
@@ -236,6 +236,8 @@ p { margin: 0; }
 .calls li.row-stub { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--border); border-left: 3px solid var(--warn); background: var(--warn-bg); grid-template-columns: minmax(0, 1fr) auto; }
 .calls li.row-stub > .label { grid-column: 1 / -1; color: var(--warn); }
 .calls li.row-stub .sub { grid-column: 1 / -1; }
+.calls li.row-stub.row-stub-closed { border-left-color: var(--border); background: var(--surface); }
+.calls li.row-stub.row-stub-closed > .label, .calls li.row-stub.row-stub-closed .stub-tag { color: var(--muted); }
 .stub-call { display: grid; gap: 4px; min-width: 0; }
 .call-details { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
 .call-details summary { cursor: pointer; font-weight: 500; }

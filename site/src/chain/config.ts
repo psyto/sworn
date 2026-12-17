@@ -12,7 +12,7 @@ export interface ChainConfig {
   /** The same verifier code, pinned to the genesis of the batch with a withdrawal (the fixture evidence section). */
   zoneVerifierWithdrawal: Address;
   /** Moderato's shared Zone verifier today: the pre-T13 reference stub (tempo ZONE_VERIFIER_RUNTIME). */
-  preT13Verifier: Address;
+  moderatoVerifier: Address;
   explorerUrl: string;
 }
 
@@ -27,7 +27,7 @@ export const MODERATO: ChainConfig = {
   zoneVerifier: getAddress(deployments.SwornZoneVerifier.address),
   zoneVerifierWithdrawal: getAddress(deployments.SwornZoneVerifierWithdrawal.address),
   // tempo crates/contracts/src/precompiles/zone_factory.rs ZONE_VERIFIER_ADDRESS; every Moderato Zone uses it
-  preT13Verifier: getAddress("0x5A56000000000000000000000000000000000000"),
+  moderatoVerifier: getAddress("0x5A56000000000000000000000000000000000000"),
   explorerUrl: "https://explore.testnet.tempo.xyz",
 };
 

@@ -3,8 +3,8 @@
 // contracts/test/vectors/zone-deposit_and_withdrawal_blocks5-6-sworn-sp1-groth16-v1.json); the first batch,
 // hardfork_t13_recovery (SwornZoneVerifier), is read as a secondary "also verified" line. The proof re-checked
 // by "Verify again" is the fixture the attest tx sent, and the page checks that it is byte-for-byte the same
-// calldata as the transaction's. "Verify again" also calls Moderato's own Zone verifier (pre-T13 reference
-// stub) with a malformed batch, for comparison; its ABI is the pre-T13 one, not IVerifier's 12 arguments.
+// calldata as the transaction's. "Verify again" also calls Moderato's own Zone verifier (T13, Tempo's native
+// Nitro verifier) with a malformed batch, for comparison, through the same IVerifier ABI.
 //
 // Reads run one after another (the public RPC rate-limits bursts).
 import {
@@ -313,32 +313,14 @@ export const isNonZero = (h: Hex) => h.toLowerCase() !== ZERO32;
 
 const jsonish = (v: unknown) => JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : typeof x === "string" ? x.toLowerCase() : x));
 
-// ── Moderato's own Zone verifier today (pre-T13) ───────────────────────────────────────────────────
-// Runtime at 0x5A56… = tempo crates/contracts/src/zones.rs ZONE_VERIFIER_RUNTIME, compiled from zones
-// crates/contracts/src/runtime/tempo/Verifier.sol ("Stub implementation that always returns true for
-// prototyping"). Its ABI is the PRE-T13 one: 10 arguments, no nextZoneHeight and no token-enablement
-// transition, selector 0x7106a43e. It is NOT IVerifier's 12-argument verify that SwornZoneVerifier has.
-const T2 = <N extends string, C extends readonly unknown[]>(name: N, components: C) => ({ name, type: "tuple" as const, components });
-export const preT13VerifierAbi = [
-  {
-    type: "function", name: "verify", stateMutability: "pure", outputs: [{ name: "", type: "bool" }], inputs: [
-      { name: "zoneId", type: "uint32" },
-      { name: "tempoBlockNumber", type: "uint64" },
-      { name: "anchorBlockNumber", type: "uint64" },
-      { name: "anchorBlockHash", type: "bytes32" },
-      { name: "expectedWithdrawalBatchIndex", type: "uint64" },
-      T2("blockTransition", [{ name: "prevBlockHash", type: "bytes32" }, { name: "nextBlockHash", type: "bytes32" }] as const),
-      T2("depositQueueTransition", [
-        { name: "prevProcessedHash", type: "bytes32" }, { name: "nextProcessedHash", type: "bytes32" },
-        { name: "prevDepositNumber", type: "uint64" }, { name: "nextDepositNumber", type: "uint64" },
-      ] as const),
-      { name: "withdrawalQueueHash", type: "bytes32" },
-      { name: "verifierConfig", type: "bytes" },
-      { name: "proof", type: "bytes" },
-    ],
-  },
-] as const;
-export const PRE_T13_SELECTOR = toFunctionSelector(preT13VerifierAbi[0]);
+// ── Moderato's own Zone verifier today (T13) ───────────────────────────────────────────────────────
+// T13 activated on Moderato at block 41,704,106 (2026-10-29 15:00 UTC). Since then the code at 0x5A56… is
+// tempo crates/contracts/src/zones.rs T13_ZONE_VERIFIER_RUNTIME ("TIP-1096/TIP-1098 Verifier runtime
+// installed by T13"), and the address is served by Tempo's native Zone verifier (TIP-1098: it validates AWS
+// Nitro attestations bound to the batch inputs). Its ABI is IVerifier's 12-argument verify, the same one
+// SwornZoneVerifier has, selector 0xebb2ddc9. Before T13 it was the Solidity reference stub that returned true.
+export const MODERATO_VERIFIER_SELECTOR = toFunctionSelector(zoneVerifierAbi.find((x) => x.type === "function" && x.name === "verify")!);
+export const T13_ACTIVATION = { block: 41_704_106n, at: "2026-10-29 15:00 UTC" };
 
 /** The malformed batch sent to Moderato's verifier: nonsense on purpose, shown on the page as is. */
 export const MALFORMED = {
@@ -349,9 +331,10 @@ export const MALFORMED = {
   proof: "0xbeef" as Hex,
 };
 const malformedArgs = [
-  MALFORMED.zoneId, MALFORMED.number, MALFORMED.number, MALFORMED.hash, MALFORMED.number,
+  MALFORMED.zoneId, MALFORMED.number, MALFORMED.number, MALFORMED.hash, MALFORMED.number, MALFORMED.number,
   { prevBlockHash: MALFORMED.hash, nextBlockHash: MALFORMED.hash },
   { prevProcessedHash: MALFORMED.hash, nextProcessedHash: MALFORMED.hash, prevDepositNumber: MALFORMED.number, nextDepositNumber: MALFORMED.number },
+  { prevProcessedTokenCount: MALFORMED.number, nextProcessedTokenCount: MALFORMED.number },
   MALFORMED.hash, MALFORMED.verifierConfig, MALFORMED.proof,
 ] as const;
 
@@ -361,14 +344,14 @@ export interface VerifyNow {
   /** eth_call verify with nextZoneHeight + 1: the custom error it reverted with. */
   mutatedError: string;
   mutatedHeight: bigint;
-  /** eth_call of Moderato's pre-T13 verifier with the malformed batch: what it returned, as read. */
-  preT13: { result: "true" | "false" | "reverted"; selector: Hex };
+  /** eth_call of Moderato's own Zone verifier (T13) with the malformed batch: what it returned, as read. */
+  moderato: { result: "true" | "false" | "reverted"; selector: Hex };
   readAt: number;
 }
 
 /**
  * Three live eth_calls: Sworn's verify(real proof) must return true and one changed field must revert;
- * Moderato's pre-T13 verifier is called with a malformed batch and its answer is reported as it is.
+ * Moderato's own Zone verifier (T13) is called with a malformed batch and its answer is reported as it is.
  */
 export async function verifyZoneNow(client: Client, cfg: ChainConfig): Promise<VerifyNow> {
   try {
@@ -384,15 +367,15 @@ export async function verifyZoneNow(client: Client, cfg: ChainConfig): Promise<V
     }
     if (mutatedError === undefined) throw new DataError("mutation-accepted", "verify accepted a changed nextZoneHeight");
 
-    let preT13: VerifyNow["preT13"]["result"];
+    let moderato: VerifyNow["moderato"]["result"];
     try {
-      const r = (await readContract(client, { address: cfg.preT13Verifier, abi: preT13VerifierAbi, functionName: "verify", args: malformedArgs })) as boolean;
-      preT13 = r ? "true" : "false";
+      const r = (await readContract(client, { address: cfg.moderatoVerifier, abi: zoneVerifierAbi, functionName: "verify", args: malformedArgs })) as boolean;
+      moderato = r ? "true" : "false";
     } catch (e) {
       revertName(e); // rethrows an RPC failure
-      preT13 = "reverted";
+      moderato = "reverted";
     }
-    return { real, mutatedError, mutatedHeight, preT13: { result: preT13, selector: PRE_T13_SELECTOR }, readAt: Date.now() };
+    return { real, mutatedError, mutatedHeight, moderato: { result: moderato, selector: MODERATO_VERIFIER_SELECTOR }, readAt: Date.now() };
   } catch (e) {
     throw asDataError(e);
   }

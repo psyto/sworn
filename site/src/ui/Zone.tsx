@@ -7,7 +7,8 @@ import {
   FIXTURE,
   HARDFORK_BATCH,
   MALFORMED,
-  PRE_T13_SELECTOR,
+  MODERATO_VERIFIER_SELECTOR,
+  T13_ACTIVATION,
   WITHDRAWAL_BATCH,
   isNonZero,
   type AttestLine,
@@ -31,7 +32,7 @@ const ZONE_NODES: PipeNode[] = [
 const REPO = "https://github.com/psyto/sworn";
 const SPEC = `${REPO}/blob/main/docs/specs/003-zone-verifier.md`;
 const SPEC4 = `${REPO}/blob/main/docs/specs/004-tee-plus-zk.md`;
-const STUB_SRC = "https://github.com/tempoxyz/zones/blob/ac49071ff975151256dc61414986eb9c0933e811/crates/contracts/src/runtime/tempo/Verifier.sol";
+const T13_SRC = "https://github.com/tempoxyz/tempo/blob/main/crates/contracts/src/precompiles/zone_verifier.rs";
 
 interface Props {
   attest: Loadable<ZoneAttest>;
@@ -125,7 +126,7 @@ const H0 = short(MALFORMED.hash, 2);
 
 export function ZoneSection({ attest, also, check, onRetry, onVerify }: Props) {
   const busy = check.status === "loading";
-  const stubTrue = check.status === "ok" && check.value.preT13.result === "true";
+  const stubTrue = check.status === "ok" && check.value.moderato.result === "true";
   const [copied, setCopied] = useState(false);
   const proofJob = useLocalProofJob();
   const auditRecord = () => JSON.stringify({
@@ -133,7 +134,7 @@ export function ZoneSection({ attest, also, check, onRetry, onVerify }: Props) {
     scope: "Tempo Zones integration-test fixture on dev chain 1337; not a Moderato Zone batch; no ZonePortal calls this contract instance (our own Zone uses a separate instance).",
     batch: { withdrawals: BATCH_CONTENTS.withdrawals, userTransactions: BATCH_CONTENTS.userTransactions },
     attestation: attest.status === "ok" ? { tx: attest.value.txHash, contract: attest.value.contract, block: attest.value.blockNumber.toString() } : null,
-    verification: check.status === "ok" ? { realBatch: "true", changedField: check.value.mutatedError, preT13MalformedBatch: check.value.preT13.result, checkedAt: new Date(check.value.readAt).toISOString() } : null,
+    verification: check.status === "ok" ? { realBatch: "true", changedField: check.value.mutatedError, moderatoT13MalformedBatch: check.value.moderato.result, checkedAt: new Date(check.value.readAt).toISOString() } : null,
     exportedAt: new Date().toISOString(),
   }, null, 2);
   const copyEvidenceLink = async () => {
@@ -237,43 +238,38 @@ export function ZoneSection({ attest, also, check, onRetry, onVerify }: Props) {
                   <span className="result bad">✗ reverts {check.value.mutatedError}()</span>
                   <span className="sub">Change one field and the proof no longer fits.</span>
                 </li>
-                <li className="row-stub">
+                <li className={`row-stub${stubTrue ? "" : " row-stub-closed"}`}>
                   <span className="label">
-                    Moderato's current prototype verifier (pre-T13 reference stub), an equivalent malformed batch
+                    Moderato&apos;s own Zone verifier (T13), the same malformed batch
                   </span>
-                  <span className="stub-call"><span className="stub-tag mono">Moderato, pre-T13 · called {clock(check.value.readAt)}</span><span>zone 99 · empty hashes · config dead · proof beef</span></span>
-                  <span className={`result ${stubTrue ? "warn" : ""}`}>
-                    {check.value.preT13.result === "reverted" ? "reverts" : `returns ${check.value.preT13.result}`}
+                  <span className="stub-call"><span className="stub-tag mono">Moderato, T13 · called {clock(check.value.readAt)}</span><span>zone 99 · empty hashes · config dead · proof beef</span></span>
+                  <span className={`result ${stubTrue ? "warn" : "bad"}`}>
+                    {check.value.moderato.result === "reverted" ? "✗ reverts" : check.value.moderato.result === "false" ? "✗ false" : `returns ${check.value.moderato.result}`}
                   </span>
                   <span className="sub">
                     {stubTrue ? (
-                      <>
-                        On Moderato today, the pre-T13 Solidity reference verifier is a prototype stub: it returns true without
-                        checking execution (
-                        <a href={STUB_SRC} target="_blank" rel="noreferrer">
-                          source
-                        </a>
-                        ). Tempo&apos;s Zone design relies on a TEE (Nitro) attestation instead; Sworn shows what an independent ZK check adds.
-                      </>
+                      <>Moderato&apos;s Zone verifier accepted this malformed batch: it has changed since this page was written.</>
                     ) : (
-                      <>This call no longer returns true: Moderato's Zone verifier has changed since this page was written.</>
+                      <>
+                        Since T13 (Moderato block {T13_ACTIVATION.block.toLocaleString("en-US")}, {T13_ACTIVATION.at}), this address is Tempo&apos;s
+                        native Zone verifier, which checks an AWS Nitro hardware attestation (
+                        <a href={T13_SRC} target="_blank" rel="noreferrer">
+                          TIP-1098
+                        </a>
+                        ). It rejects this batch too. Sworn adds a check of a different kind: a ZK proof of the execution
+                        that anyone can re-run, without trusting the hardware. Before T13, the reference stub here returned true for it.
+                      </>
                     )}
                   </span>
                   <details className="call-details">
                     <summary>Technical call details</summary>
                     <code>
-                      <AddrLink address={MODERATO.preT13Verifier} label={short(MODERATO.preT13Verifier)} />.verify(zone {MALFORMED.zoneId}, every block number {MALFORMED.number.toString()}, every hash {H0}, verifierConfig {MALFORMED.verifierConfig}, proof {MALFORMED.proof})
+                      <AddrLink address={MODERATO.moderatoVerifier} label={short(MODERATO.moderatoVerifier)} />.verify(zone {MALFORMED.zoneId}, every number {MALFORMED.number.toString()}, every hash {H0}, verifierConfig {MALFORMED.verifierConfig}, proof {MALFORMED.proof})
                     </code>
-                    <span className="sub mono">pre-T13 verify(…), selector {PRE_T13_SELECTOR}: 10 arguments, not IVerifier's 12, so the call is equivalent, not identical</span>
+                    <span className="sub mono">IVerifier verify(…), selector {MODERATO_VERIFIER_SELECTOR}: the same 12-argument ABI as Sworn&apos;s verifier</span>
                   </details>
                 </li>
               </ol>
-              {stubTrue && (
-                <p className="compare-line">
-                  An equivalent malformed batch is accepted by Moderato's current prototype verifier, while Sworn rejects a
-                  mutation of its proven batch.
-                </p>
-              )}
             </>
           ) : check.status === "error" ? (
             <ErrorBox error={check.error} onRetry={onVerify} />

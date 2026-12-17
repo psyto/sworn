@@ -36,9 +36,9 @@ Zone evidence product:
 - **Tempo Zone batches.** Tempo's own Zone batch verifier (`zone_spf::prove_zone_batch`) runs inside
    SP1, and the proof is bound to the exact inputs Tempo's `IVerifier` receives from a ZonePortal.
    `SwornZoneVerifier` is deployed on Moderato. Tempo's docs say ZK proving for Zones *"is not
-   implemented"*. Tempo's design (T13) checks batches with a Nitro hardware attestation; on Moderato
-   today, which is pre-T13, the reference verifier is a prototype stub that returns `true` without checking
-   execution. **On 2026-10-04 a contract on Moderato verified the proof of a test batch with a withdrawal**
+   implemented"*. Tempo's design (T13) checks batches with a Nitro hardware attestation. When Sworn was
+   built, Moderato was pre-T13 and its reference verifier was a prototype stub that returned `true` without
+   checking execution; T13 activated on Moderato on 2026-10-29 and replaced it with the native Nitro verifier. **On 2026-10-04 a contract on Moderato verified the proof of a test batch with a withdrawal**
    ([tx](https://explore.testnet.tempo.xyz/tx/0xa63009fd13648ed246885b7b476e8284e55bab4d5a9325127155fe292b3df770)),
    after a first batch without one
    ([tx](https://explore.testnet.tempo.xyz/tx/0xb14b7127895ed8431e63154a4d665d0c19492fbb7c09152c13844e35c5023b80)).
@@ -59,8 +59,8 @@ it is not the CWF product.)
 > [the fixture's proof tx](https://explore.testnet.tempo.xyz/tx/0xa63009fd13648ed246885b7b476e8284e55bab4d5a9325127155fe292b3df770)
 > (a Zone batch with one withdrawal, from Tempo's integration tests) ·
 > "Re-verify on chain" in the evidence page's fixture section (three live `eth_call`s: Sworn, the real proof → true; one field changed →
-> `InvalidProof`; for comparison, Moderato's current prototype verifier, the pre-T13 reference stub, returns
-> true for an equivalent malformed batch) ·
+> `InvalidProof`; for comparison, Moderato's own Zone verifier, T13's native Nitro verifier, returns
+> false for the same malformed batch; before T13 the reference stub returned true) ·
 > [pitch video](https://youtu.be/qTBetXF5SPY) (1:49) and [demo video](https://youtu.be/GZz52yUDJKo) (1:22); weekly
 > check-ins [3](https://youtu.be/vI-Zx7ue0dA) and [4](https://youtu.be/Dqipz1hYM04).
 >
@@ -220,7 +220,7 @@ rdk, Reckn) contributed knowledge, not code.
   created, so only Tempo can adopt it. The two instances below verified batches from Tempo's zones
   integration tests on a dev chain (1337).
 - **The fixture instances are not usable on a Moderato Zone as is.** They pin parent chain 1337 and one test
-  genesis, and implement T13's `IVerifier`; the portals of Tempo's Zones on Moderato are pre-T13. Our own Zone
+  genesis, and implement T13's `IVerifier`; the portals of Tempo's Zones on Moderato were pre-T13 when this was built (T13 activated there on 2026-10-29). Our own Zone
   needed a new guest and vkey, its own verifier instance (parent chain 42431, its genesis and portal pinned) and
   a portal of its own. Any other Zone needs its own deployment, its operator's witness and genesis, and version work
   ([`docs/research/moderato-zone-feasibility-20261004.md`](docs/research/moderato-zone-feasibility-20261004.md)).
