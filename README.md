@@ -1,5 +1,7 @@
 # Sworn
 
+🎖️ **Colosseum Crypto World's Fair: Honorable Mention (2026-12, top 4% of 2,900+ submissions).**
+
 **Private execution. Checkable validity.** Privacy and batch processing matter to everyone; for businesses they are
 essential. Tempo Zones give them both: private ledgers that settle to Tempo in batches, where users see their own activity and
 the operator's sequencer set sees every transaction. But then who can check a private batch? Sworn runs Tempo's own

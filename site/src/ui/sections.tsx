@@ -74,6 +74,7 @@ export function Hero() {
   return (
     <section className="hero">
       <div className="hero-copy">
+        <p className="award">🎖️ Colosseum Crypto World&apos;s Fair: Honorable Mention (top 4% of 2,900+ submissions)</p>
         <p className="eyebrow">Sworn · for Tempo Zones</p>
         <h1>Prove a private batch ran correctly. Without publishing it.</h1>
         <p className="lede">
